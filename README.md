@@ -86,6 +86,14 @@ ally completion          # Shell tab completion
 
 Options and examples for every command are in [docs/COMMANDS.md](docs/COMMANDS.md).
 
+## Install from the MCP Registry
+
+The ally MCP server is listed in the official MCP Registry as `io.github.forbiddenlink/ally` (npm package `ally-mcp-server`), so MCP clients that read the registry can discover and install it. To run it directly:
+
+```bash
+npx -y ally-mcp-server
+```
+
 ## Documentation
 
 - [Command reference](docs/COMMANDS.md)

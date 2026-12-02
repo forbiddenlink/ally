@@ -1,0 +1,19 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.forbiddenlink/ally",
+  "description": "Accessibility MCP server: ARIA patterns, WCAG guidelines, design tokens and scan results.",
+  "repository": {
+    "url": "https://github.com/forbiddenlink/ally",
+    "source": "github",
+    "subfolder": "mcp-server"
+  },
+  "version": "1.0.1",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "ally-mcp-server",
+      "version": "1.0.1",
+      "transport": { "type": "stdio" }
+    }
+  ]
+}
