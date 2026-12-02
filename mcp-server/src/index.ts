@@ -20,7 +20,7 @@ import { z } from 'zod'
 // Create server instance
 const server = new McpServer({
   name: 'ally-patterns',
-  version: '1.0.1',
+  version: '1.0.2',
 })
 
 // Telemetry to track tool usage

@@ -1,7 +1,7 @@
 {
   "name": "ally-mcp-server",
   "mcpName": "io.github.forbiddenlink/ally",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "MCP server for ally - exposes project accessibility patterns to Copilot CLI",
   "type": "module",
   "main": "dist/index.js",
