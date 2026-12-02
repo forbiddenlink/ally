@@ -6,7 +6,7 @@
   "type": "module",
   "main": "dist/index.js",
   "bin": {
-    "ally-mcp": "./dist/index.js"
+    "ally-mcp": "dist/index.js"
   },
   "scripts": {
     "build": "tsc",
