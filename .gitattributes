@@ -46,4 +46,3 @@ demo/ export-ignore
 test/ export-ignore
 test-fixtures/ export-ignore
 *.test.ts export-ignore
-tsconfig.json export-ignore
