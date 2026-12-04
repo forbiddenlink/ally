@@ -8,6 +8,8 @@ Accessibility CLI that scans for WCAG issues with axe-core, scores each by impac
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D20.17-brightgreen)](https://nodejs.org/)
 
+[![Ally MCP server](https://mcprush.com/badge/ally-mcp/card.svg)](https://mcprush.com/to/ally-mcp?ref=badge)
+
 ---
 
 ## Key features
