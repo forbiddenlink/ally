@@ -1,6 +1,6 @@
 {
   "name": "ally-a11y",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Your codebase's accessibility ally. Scans, explains, and fixes a11y issues using GitHub Copilot CLI.",
   "type": "module",
   "bin": {
