@@ -22,6 +22,28 @@ import {
 export type { BrowserType } from './browser.js'
 
 const SUPPORTED_EXTENSIONS = ['.html', '.htm']
+
+// Analytics beacons, event streams and polling keep requests open, so a live
+// page may never reach network idle. Navigation waits for 'load'; network idle
+// is a short best-effort wait so late-rendered content still gets scanned.
+const NETWORK_SETTLE_TIMEOUT = 5000
+
+export async function gotoPuppeteer(page: Page, url: string, timeout: number): Promise<void> {
+  await page.goto(url, { waitUntil: 'load', timeout })
+  await page
+    .waitForNetworkIdle({ idleTime: 500, concurrency: 2, timeout: NETWORK_SETTLE_TIMEOUT })
+    .catch(() => undefined)
+}
+
+async function gotoPlaywright(page: PageAdapter, url: string, timeout: number): Promise<void> {
+  await page.goto(url, { waitUntil: 'load', timeout })
+  const underlying = page.getUnderlyingPage() as {
+    waitForLoadState: (state: 'networkidle', options: { timeout: number }) => Promise<void>
+  }
+  await underlying
+    .waitForLoadState('networkidle', { timeout: NETWORK_SETTLE_TIMEOUT })
+    .catch(() => undefined)
+}
 const COMPONENT_EXTENSIONS = ['.jsx', '.tsx', '.vue', '.svelte']
 
 // WCAG standard types
@@ -362,7 +384,7 @@ export class AccessibilityScanner {
       // Playwright path
       const page = await this.browserAdapter.newPage()
       try {
-        await page.goto(url, { waitUntil: 'networkidle', timeout: this.timeout })
+        await gotoPlaywright(page, url, this.timeout)
 
         const results = await runAxeOnPlaywrightPage(page, tags)
         const { violations, passes, incomplete } = convertAxeResults(results)
@@ -381,7 +403,7 @@ export class AccessibilityScanner {
       // Puppeteer path
       const page = await this.browser.newPage()
       try {
-        await page.goto(url, { waitUntil: 'networkidle2', timeout: this.timeout })
+        await gotoPuppeteer(page, url, this.timeout)
 
         let axeBuilder = new AxePuppeteer(page).withTags(tags)
         if (this.shadowDom) {
@@ -532,7 +554,7 @@ export class AccessibilityScanner {
     if (this.usePlaywright && this.browserAdapter) {
       const page = await this.browserAdapter.newPage()
       try {
-        await page.goto(url, { waitUntil: 'networkidle', timeout: this.timeout })
+        await gotoPlaywright(page, url, this.timeout)
         const underlyingPage = page.getUnderlyingPage() as {
           evaluate: <T>(fn: () => T) => Promise<T>
         }
@@ -547,7 +569,7 @@ export class AccessibilityScanner {
     } else if (this.browser) {
       const page = await this.browser.newPage()
       try {
-        await page.goto(url, { waitUntil: 'networkidle2', timeout: this.timeout })
+        await gotoPuppeteer(page, url, this.timeout)
         return await page.evaluate(() => {
           return Array.from(document.querySelectorAll('a[href]'))
             .map((a) => (a as HTMLAnchorElement).href)
@@ -573,7 +595,7 @@ export class AccessibilityScanner {
       const page = await this.browserAdapter.newPage()
       try {
         await page.setViewport({ width: 1280, height: 800 })
-        await page.goto(url, { waitUntil: 'networkidle', timeout: this.timeout })
+        await gotoPlaywright(page, url, this.timeout)
 
         const svgFilter = COLOR_BLINDNESS_FILTERS[type]
         await page.addStyleTag({
@@ -603,7 +625,7 @@ export class AccessibilityScanner {
       const page = await this.browser.newPage()
       try {
         await page.setViewport({ width: 1280, height: 800 })
-        await page.goto(url, { waitUntil: 'networkidle2', timeout: this.timeout })
+        await gotoPuppeteer(page, url, this.timeout)
 
         const svgFilter = COLOR_BLINDNESS_FILTERS[type]
         await page.addStyleTag({

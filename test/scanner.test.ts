@@ -3,6 +3,8 @@
  */
 
 import assert from 'node:assert'
+import { createServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { after, before, describe, it } from 'node:test'
 import { resolve } from 'path'
 import type { ScanResult, Violation } from '../dist/types/index.js'
@@ -54,6 +56,54 @@ describe('AccessibilityScanner', () => {
 
     assert.ok(result, 'Should return result')
     assert.strictEqual(result.file, 'test-string')
+  })
+})
+
+describe('AccessibilityScanner.scanUrl with a connection that never closes', () => {
+  // Analytics beacons, event streams and polling keep requests open, so the
+  // page never reaches network idle even though it finished loading.
+  let server: Server
+  let url: string
+  let scanner: AccessibilityScanner
+
+  before(async () => {
+    server = createServer((req, res) => {
+      if (req.url === '/stream') {
+        res.writeHead(200, { 'Content-Type': 'text/event-stream' })
+        res.write('data: open\n\n')
+        return
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html' })
+      res.end(
+        '<!DOCTYPE html><html lang="en"><head><title>Live</title></head>' +
+          '<body><main><h1>Live</h1></main>' +
+          "<script>for (let i = 0; i < 3; i++) new EventSource('/stream')</script>" +
+          '</body></html>'
+      )
+    })
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+    url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`
+    scanner = new AccessibilityScanner(15000)
+    await scanner.init()
+  })
+
+  after(async () => {
+    await scanner.close()
+    server.closeAllConnections()
+    server.close()
+  })
+
+  it('scans the page instead of timing out', async () => {
+    const result = await scanner.scanUrl(url)
+
+    assert.strictEqual(result.url, url)
+    assert.ok(result.passes > 0, 'Should have some passing rules')
+  })
+
+  it('extracts links instead of timing out', async () => {
+    const links = await scanner.extractLinks(url)
+
+    assert.ok(Array.isArray(links))
   })
 })
 
