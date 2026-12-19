@@ -116,6 +116,12 @@ runs:
         if [ -f "$ALLY_OUTPUT/scan.json" ]; then
           SCORE=$(jq -r '.summary.score // 0' "$ALLY_OUTPUT/scan.json")
           VIOLATIONS=$(jq -r '.summary.totalViolations // 0' "$ALLY_OUTPUT/scan.json")
+        elif [ -n "${ALLY_URL:-}" ]; then
+          # A URL scan that writes no report failed (timeout, DNS, TLS). Scoring
+          # it 100 would report a broken scan as a perfect one.
+          echo "::error::URL scan produced no report"
+          cat scan-output.txt
+          exit 1
         else
           SCORE=100
           VIOLATIONS=0

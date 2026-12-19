@@ -7,6 +7,7 @@ import chalk from 'chalk'
 import { spawn } from 'child_process'
 import { platform } from 'os'
 import puppeteer, { type Browser, type Page, type SerializedAXNode } from 'puppeteer'
+import { gotoPuppeteer } from '../utils/scanner.js'
 import {
   createSpinner,
   printBanner,
@@ -718,7 +719,7 @@ export async function treeCommand(url: string, options: TreeCommandOptions = {})
 
     const page = await browser.newPage()
 
-    await page.goto(targetUrl, { waitUntil: 'networkidle2', timeout: 30000 })
+    await gotoPuppeteer(page, targetUrl, 30000)
 
     // Get the accessibility tree
     const snapshot = await page.accessibility.snapshot({
