@@ -33,7 +33,7 @@ $ ally scan ./src
 ally scan --no-cache ./src        # Force full rescan
 
 # Adjust parallel batch size for your system
-# Default is 4 files parallel - increase for powerful machines
+# Default is 4 files parallel - increase for machines with more cores
 ally scan ./src                   # Uses default batch size
 
 # Scan specific directories instead of entire project
@@ -64,7 +64,7 @@ ally scan . --max-files 50
 # • Progressive analysis workflow
 ```
 
-**Perfect for:**
+**Good for:**
 - Monorepos with thousands of files
 - CI environments with tight timeouts
 - Initial accessibility assessment of large codebases
@@ -92,10 +92,10 @@ ally scan . --compare-baseline --fail-on-regression
 ```
 
 **Features:**
-- **Track Progress** — See score improvements over time
-- **Prevent Regressions** — Block PRs if accessibility declines
-- **Team Accountability** — Visible metrics for accessibility work
-- **CI/CD Integration** — Perfect for GitHub Actions, GitLab CI, etc.
+- **Track Progress**: See score improvements over time
+- **Prevent Regressions**: Block PRs if accessibility declines
+- **Team Accountability**: Visible metrics for accessibility work
+- **CI/CD Integration**: Works with GitHub Actions, GitLab CI, etc.
 
 **Usage in CI/CD:**
 ```yaml
@@ -118,7 +118,7 @@ ally scan . --compare-baseline --fail-on-regression  # CI gate
 
 ### 🎯 New Scan Flags
 
-**Four powerful new flags for large projects and CI integration:**
+**Four flags for large projects and CI integration:**
 
 | Flag | Purpose | Example |
 |------|---------|---------|
@@ -129,7 +129,7 @@ ally scan . --compare-baseline --fail-on-regression  # CI gate
 
 **Composable flags:**
 ```bash
-# Use together for powerful CI/CD workflows
+# Use together in CI/CD workflows
 ally scan . --max-files 200 --compare-baseline --fail-on-regression
 ```
 
@@ -190,7 +190,7 @@ Ally supports configuration files. Create `.allyrc.json` in your project root:
 
 ## MCP server
 
-Ally includes a custom MCP server that provides project-specific context to Copilot CLI:
+Ally has a standalone MCP server package, `ally-mcp-server`, that provides project-specific context to Copilot CLI. It is pinned to major version 1:
 
 ```json
 // .copilot/mcp-config.json
@@ -198,8 +198,8 @@ Ally includes a custom MCP server that provides project-specific context to Copi
   "mcpServers": {
     "ally-patterns": {
       "type": "local",
-      "command": "node",
-      "args": ["./node_modules/ally-a11y/mcp-server/dist/index.js"]
+      "command": "npx",
+      "args": ["-y", "ally-mcp-server@1"]
     }
   }
 }

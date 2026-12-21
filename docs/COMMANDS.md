@@ -162,6 +162,8 @@ ally fix                     # Interactive (approve each fix)
 ally fix --auto              # Auto-apply high-confidence fixes
 ally fix --dry-run           # Preview without changing files
 ally fix -s serious          # Only fix serious+ issues
+ally fix --yes               # Apply all suggested fixes without prompting (respects --dry-run)
+ally fix --ai-alt            # Generate alt text for images with OpenAI Vision
 ```
 
 **Features:**
@@ -171,6 +173,19 @@ ally fix -s serious          # Only fix serious+ issues
 - Approve/reject each change
 - Tracks fix history for consistency
 - Optional Copilot CLI integration for complex cases
+
+**`--yes` (`-y`):** skips the interactive review and applies every suggested fix without prompting. Combine with `--dry-run` to preview the changes without writing files.
+
+**`--ai-alt`:** uses OpenAI Vision to write alt text for images instead of a placeholder.
+
+- Requires the `OPENAI_API_KEY` environment variable. Without it, `ally fix --ai-alt` prints a warning and does not call OpenAI.
+- Image data is sent to OpenAI for each image that needs alt text. Do not use it on images you are not allowed to share with a third party.
+- Set the variable in your shell, never in a committed file:
+
+```bash
+export OPENAI_API_KEY="<your-openai-api-key>"
+ally fix --ai-alt
+```
 
 ## `ally report`
 
@@ -210,52 +225,46 @@ ally badge --format svg --output badge.svg  # Save SVG to file
 ![Ally Score](https://img.shields.io/badge/a11y-92%2F100-brightgreen)
 ```
 
-## `ally watch` \ud83d\udd25 KILLER FEATURE
+## `ally watch`
 
-**Real-time accessibility testing with auto-fix on save.** The only tool that fixes violations as you code.
+**Real-time accessibility testing with auto-fix on save.**
 
 ```bash
 ally watch ./src                        # Watch directory for changes
 ally watch ./src --fix-on-save          # AUTO-FIX violations as files save
 ally watch ./src --debounce 500         # Custom debounce delay (ms)
 ally watch ./src --clear                # Clear terminal between scans
-ally watch ./src --fix-on-save --verbose # Show all fixes applied
 ```
 
 **`--fix-on-save` Options:**
-- Applies **40 fix patterns** automatically
-- Only fixes with **\u226590% confidence** (safe defaults)
+- Applies only fixes with **confidence ≥ 0.9** (safe defaults). The rule ids that qualify today are `input-button-name`, `tabindex` and `meta-viewport`.
+- Fixes below 0.9 confidence (for example `image-alt`, `button-name`, `html-has-lang`) are never applied by watch. Use `ally fix` to review them.
 - Shows **diff** of each auto-fix in terminal
 - Tracks **stats** (files changed, fixes applied)
 - **Rescans** HTML after applying fixes
-- Watches **HTML, HTM, TSX, JSX, Vue, and Svelte**. HTML files get a full axe scan. Component files get high-confidence source fixes (axe needs rendered HTML — use `ally scan --url` for that).
+- Watches **HTML, HTM, TSX, JSX, Vue, and Svelte**. HTML files get a full axe scan. Component files get high-confidence source fixes (axe needs rendered HTML; use `ally scan --url` for that).
 
 **Why It's Unique:**
-- \ud83d\udd25 **Zero friction** \u2014 Just save files normally
-- \ud83c\udfaf **High confidence** \u2014 No breaking changes
-- \u26a1 **Instant feedback** \u2014 See score improve in real-time
-- \ud83e\udd16 **Pattern learning** \u2014 Learns from your fix history
-- \ud83d\ude80 **Market-first** \u2014 No competitor has this
+- **Zero friction**: save files normally
+- **High confidence**: only fixes at 0.9 confidence or above are applied
+- **Instant feedback**: the score updates as you save
+- **Pattern learning**: learns from your fix history
 
 **Example session:**
 ```bash
 $ ally watch src/ --fix-on-save
 
-\u2713 Auto-fix: ON (confidence \u2265 90%)
-\u2713 Watching 47 files...
+✓ Auto-fix: ON (confidence ≥ 90%)
+✓ Watching 47 files...
 
-\ud83d\udcc4 Button.tsx changed
-   \u2713 Auto-applied 2 fixes:
-   \u2022 button-name: Added aria-label=\"Submit\"
-   \u2022 image-alt: Added alt=\"Logo\"
-   Score: 62 \u2192 78/100 (+16)
+📄 Form.tsx changed
+   ✓ Auto-applied 2 fixes:
+   • input-button-name: Added value="Submit" to <input type="submit">
+   • tabindex: Changed tabindex="5" to tabindex="0"
 
-\ud83d\udcc4 Hero.jsx changed  
-   \u2713 Auto-applied 1 fix:
-   \u2022 html-has-lang: Added lang=\"en\"
-   Score: 78 \u2192 85/100 (+7)
-
-\ud83c\udf89 All violations fixed! Score: 100/100
+📄 Head.html changed
+   ✓ Auto-applied 1 fix:
+   • meta-viewport: Removed maximum-scale=1 from the viewport meta tag
 ```
 
 ## `ally learn`
@@ -277,7 +286,7 @@ ally learn --list                 # List all available topics
 ```bash
 $ ally learn image-alt
 
-📚 image-alt — Images must have alternate text
+📚 image-alt: Images must have alternate text
 
 WCAG: 1.1.1 Non-text Content (Level A)
 

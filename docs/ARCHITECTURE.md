@@ -4,7 +4,7 @@ This document describes the architecture of ally, an accessibility CLI tool.
 
 ## Project Overview
 
-Ally is a comprehensive accessibility testing and remediation CLI built with TypeScript. It uses axe-core for accessibility scanning and integrates with GitHub Copilot CLI for AI-powered explanations and fixes.
+Ally is an accessibility testing and remediation CLI built with TypeScript. It uses axe-core for accessibility scanning and integrates with GitHub Copilot CLI for AI-powered explanations and fixes.
 
 ## Directory Structure
 

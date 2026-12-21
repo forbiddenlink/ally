@@ -23,8 +23,8 @@ Feature comparison. The ally column is checked against this repo. The other colu
 | Incremental Caching | ✅ | ❌ | ❌ | ❌ |
 
 **What ally provides:**
-1. **Impact Scoring** — Prioritizes violations by impact (0-100 scores) and the user groups affected
-2. **Auto-Fix on Save** — Applies high-confidence fixes as you save (`ally watch --fix-on-save`)
-3. **Business Context** — Explains WHY violations matter, not just WHAT is wrong
-4. **Developer Focus** — Designed to eliminate overwhelm with smart prioritization
+1. **Impact Scoring**: Prioritizes violations by impact (0-100 scores) and the user groups affected
+2. **Auto-Fix on Save**: Applies high-confidence fixes as you save (`ally watch --fix-on-save`)
+3. **Business Context**: Explains WHY violations matter, not just WHAT is wrong
+4. **Developer Focus**: Designed to eliminate overwhelm with smart prioritization
 

@@ -14,10 +14,10 @@ Use ally in your CI/CD pipeline with our official GitHub Action:
 ```
 
 **Quick Wins Features in GitHub Action:**
-- 🚀 **`max-files`** — Limit scanning to first N files for faster feedback on large projects
-- 📊 **`baseline`** — Save current scan as accessibility baseline (set on main branch)
-- 🔄 **`compare-baseline`** — Compare against baseline and detect regressions
-- ⛔ **`fail-on-regression`** — Fail workflow if accessibility regresses
+- 🚀 **`max-files`**: Limit scanning to first N files for faster feedback on large projects
+- 📊 **`baseline`**: Save current scan as accessibility baseline (set on main branch)
+- 🔄 **`compare-baseline`**: Compare against baseline and detect regressions
+- ⛔ **`fail-on-regression`**: Fail workflow if accessibility regresses
 
 **Full Input Reference:**
 
@@ -47,8 +47,8 @@ expose it as an input.
 | `regressed` | number | Files with regressed accessibility (when comparing baseline) |
 
 **📚 Workflow Documentation:**
-- [Ally Workflow Guide](../.github/WORKFLOW_GUIDE.md) — Complete guide with real-world examples
-- [Example Workflows](../.github/workflows/ally-a11y.yml) — 5 production-ready workflow templates
+- [Ally Workflow Guide](../.github/WORKFLOW_GUIDE.md): Guide with real-world examples
+- [Example Workflows](../.github/workflows/ally-a11y.yml): 5 production-ready workflow templates
   - Basic PR validation with regressions
   - Large project with file limiting
   - Monorepo with progressive scanning
