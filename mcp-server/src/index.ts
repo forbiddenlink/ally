@@ -7,15 +7,23 @@
  * This enables Copilot to generate fixes that are consistent with your codebase.
  */
 
+import { spawn } from 'node:child_process'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { APCAcontrast, sRGBtoY } from 'apca-w3'
-import { spawn } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
 import { existsSync } from 'fs'
 import { readdir, readFile, stat } from 'fs/promises'
 import { dirname, extname, join } from 'path'
 import { z } from 'zod'
+import {
+  confineToDir,
+  displayPath,
+  MAX_SCAN_DEPTH,
+  MAX_SCAN_FILES,
+  resolveAllyCli,
+  validateScanTarget,
+  wrapUntrusted,
+} from './safety.js'
 
 // Create server instance
 const server = new McpServer({
@@ -81,9 +89,8 @@ server.tool(
   },
   async ({ directory, component }) => {
     telemetry.log('get_component_patterns')
-    const targetDir = directory || process.cwd()
-
     try {
+      const targetDir = await confineToDir(directory || '.')
       const patterns = await analyzeComponentPatterns(targetDir, component)
 
       if (patterns.length === 0) {
@@ -114,7 +121,7 @@ ${p.examples.length > 0 ? `\nExamples:\n${p.examples.slice(0, 2).join('\n')}` : 
         content: [
           {
             type: 'text' as const,
-            text: `# Component ARIA Patterns\n\n${summary.join('\n\n')}`,
+            text: wrapUntrusted(`# Component ARIA Patterns\n\n${summary.join('\n\n')}`),
           },
         ],
       }
@@ -141,9 +148,8 @@ server.tool(
   },
   async ({ directory }) => {
     telemetry.log('get_design_tokens')
-    const targetDir = directory || process.cwd()
-
     try {
+      const targetDir = await confineToDir(directory || '.')
       const tokens = await extractDesignTokens(targetDir)
 
       if (!tokens.colors.length && !tokens.spacing.length) {
@@ -186,7 +192,7 @@ server.tool(
         content: [
           {
             type: 'text' as const,
-            text: response,
+            text: wrapUntrusted(response),
           },
         ],
       }
@@ -261,7 +267,7 @@ server.tool(
         content: [
           {
             type: 'text' as const,
-            text: `# Recent Fixes\n\n${summary.join('\n\n')}`,
+            text: wrapUntrusted(`# Recent Fixes\n\n${summary.join('\n\n')}`),
           },
         ],
       }
@@ -321,7 +327,7 @@ ${scan.summary.topIssues.map((i: { description: string; count: number }) => `- $
         content: [
           {
             type: 'text' as const,
-            text: summary,
+            text: wrapUntrusted(summary),
           },
         ],
       }
@@ -1755,22 +1761,26 @@ async function analyzeComponentPatterns(
   componentFilter?: string
 ): Promise<ComponentPattern[]> {
   const patterns: ComponentPattern[] = []
+  let fileCount = 0
   const extensions = ['.jsx', '.tsx', '.vue', '.svelte']
 
-  async function scanDir(dir: string): Promise<void> {
+  async function scanDir(dir: string, depth: number): Promise<void> {
+    if (depth > MAX_SCAN_DEPTH) return
     try {
       const entries = await readdir(dir, { withFileTypes: true })
 
       for (const entry of entries) {
+        if (fileCount >= MAX_SCAN_FILES) return
         const fullPath = join(dir, entry.name)
 
+        if (entry.isSymbolicLink()) continue
         if (entry.isDirectory()) {
           if (
             !entry.name.startsWith('.') &&
             entry.name !== 'node_modules' &&
             entry.name !== 'dist'
           ) {
-            await scanDir(fullPath)
+            await scanDir(fullPath, depth + 1)
           }
         } else if (extensions.includes(extname(entry.name))) {
           if (
@@ -1780,9 +1790,10 @@ async function analyzeComponentPatterns(
             continue
           }
 
+          fileCount++
           try {
             const content = await readFile(fullPath, 'utf-8')
-            const pattern = analyzeComponent(entry.name, fullPath, content)
+            const pattern = analyzeComponent(entry.name, displayPath(fullPath), content)
             if (pattern) {
               patterns.push(pattern)
             }
@@ -1796,7 +1807,7 @@ async function analyzeComponentPatterns(
     }
   }
 
-  await scanDir(directory)
+  await scanDir(directory, 0)
   return patterns
 }
 
@@ -2165,23 +2176,10 @@ function estimateContrastRatio(color: string): number {
   return Math.round(ratio * 10) / 10
 }
 
-function resolveAllyCli(): string {
-  const here = dirname(fileURLToPath(import.meta.url))
-  const candidates = [
-    join(here, '../../dist/cli.js'),
-    join(process.cwd(), 'dist/cli.js'),
-    join(process.cwd(), 'node_modules/ally-a11y/dist/cli.js'),
-    join(process.cwd(), 'node_modules/ally/dist/cli.js'),
-  ]
-  for (const candidate of candidates) {
-    if (existsSync(candidate)) return candidate
-  }
-  throw new Error(
-    'ally CLI not found. From this repo run `pnpm run build`, or install ally-a11y in the project.'
-  )
-}
-
-function runAlly(args: string[], timeoutMs = 120_000): Promise<{ stdout: string; stderr: string; status: number | null }> {
+function runAlly(
+  args: string[],
+  timeoutMs = 120_000
+): Promise<{ stdout: string; stderr: string; status: number | null }> {
   return new Promise((resolvePromise, reject) => {
     const child = spawn(process.execPath, [resolveAllyCli(), ...args], {
       cwd: process.cwd(),
@@ -2234,22 +2232,28 @@ server.tool(
   async ({ path: targetPath, url, standard }) => {
     telemetry.log('scan_accessibility')
     try {
-      const args = ['scan', '--json', '--ci']
-      if (url) {
-        args.push('--url', url)
-      } else if (targetPath) {
-        args.push(targetPath)
-      } else {
-        args.push('.')
+      const targetError =
+        validateScanTarget('url', url) ??
+        validateScanTarget('path', targetPath) ??
+        validateScanTarget('standard', standard)
+      if (targetError) {
+        return { content: [{ type: 'text' as const, text: targetError }], isError: true }
       }
+
+      const args = ['scan', '--json', '--ci']
       if (standard) {
         args.push('--standard', standard)
+      }
+      if (url) {
+        args.push('--url', url, '--', '.')
+      } else {
+        args.push('--', targetPath || '.')
       }
 
       const result = await runAlly(args)
       const output = result.stdout.trim() || result.stderr.trim() || 'Scan finished with no output.'
       return {
-        content: [{ type: 'text' as const, text: output }],
+        content: [{ type: 'text' as const, text: wrapUntrusted(output) }],
         isError: result.status !== 0 && result.status !== 1,
       }
     } catch (error) {
@@ -2271,7 +2275,10 @@ server.tool(
   'Apply ally high-confidence accessibility fixes from the latest scan. Prefer dryRun first.',
   {
     dryRun: z.boolean().optional().describe('Preview fixes without writing files (default true)'),
-    auto: z.boolean().optional().describe('Apply fixes without prompting (ignored when dryRun is true)'),
+    auto: z
+      .boolean()
+      .optional()
+      .describe('Apply fixes without prompting (ignored when dryRun is true)'),
   },
   async ({ dryRun = true, auto = false }) => {
     telemetry.log('fix_accessibility')
@@ -2286,7 +2293,7 @@ server.tool(
       const result = await runAlly(args)
       const output = result.stdout.trim() || result.stderr.trim() || 'Fix finished with no output.'
       return {
-        content: [{ type: 'text' as const, text: output }],
+        content: [{ type: 'text' as const, text: wrapUntrusted(output) }],
         isError: result.status !== 0,
       }
     } catch (error) {
