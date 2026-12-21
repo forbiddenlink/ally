@@ -4,6 +4,7 @@
 
 import boxen from 'boxen'
 import chalk from 'chalk'
+import { runCommand } from '../utils/exec.js'
 import { printBanner, printError, printInfo, printSuccess } from '../utils/ui.js'
 
 interface ViolationInfo {
@@ -448,13 +449,11 @@ interface LearnOptions {
  */
 async function isCopilotAvailable(): Promise<boolean> {
   try {
-    const { exec } = await import('child_process')
-    const { promisify } = await import('util')
-    const execAsync = promisify(exec)
-    await execAsync('which gh')
+    const which = await runCommand('which', ['gh'])
+    if (which.status !== 0) return false
     // Check if copilot extension is available
-    const result = await execAsync('gh copilot --help 2>&1').catch(() => null)
-    return result !== null
+    const result = await runCommand('gh', ['copilot', '--help'])
+    return result.status === 0
   } catch {
     return false
   }

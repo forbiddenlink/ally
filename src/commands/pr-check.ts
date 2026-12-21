@@ -8,8 +8,8 @@ import { existsSync, readFileSync } from 'fs'
 import { readFile, writeFile } from 'fs/promises'
 import { resolve } from 'path'
 import type { AllyReport, Severity } from '../types/index.js'
-import { runCommandSync } from '../utils/exec.js'
 import { suggestInit } from '../utils/errors.js'
+import { runCommandSync } from '../utils/exec.js'
 import {
   createSpinner,
   printBanner,
@@ -181,7 +181,15 @@ async function postPRComment(
 
     const result = runCommandSync(
       'gh',
-      ['pr', 'comment', String(prNumber), '--repo', `${repo.owner}/${repo.repo}`, '--body-file', tempFile],
+      [
+        'pr',
+        'comment',
+        String(prNumber),
+        '--repo',
+        `${repo.owner}/${repo.repo}`,
+        '--body-file',
+        tempFile,
+      ],
       { stdio: 'pipe' }
     )
     if (result.status !== 0) {

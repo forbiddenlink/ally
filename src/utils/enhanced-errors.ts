@@ -45,7 +45,7 @@ export const ERROR_MESSAGES: Record<string, EnhancedError> = {
       '1. Install Chromium: `npx puppeteer browsers install chrome`',
       '2. Check system dependencies (Linux): `apt-get install -y libnss3 libatk1.0-0`',
       '3. Try a different browser: `ally scan --browser firefox`',
-      '4. For Docker/CI: Add `--no-sandbox` flag (not recommended for local)',
+      '4. For Docker/CI: set `ALLY_NO_SANDBOX=1` (not recommended for local)',
     ],
     example:
       '# Install browser\nnpx puppeteer browsers install chrome\n\n# Scan with specific browser\nally scan --browser firefox',

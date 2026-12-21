@@ -4,7 +4,14 @@ import { isComponentFile, isHtmlFile, isWatchableFile } from '../src/utils/watch
 
 describe('watchable files', () => {
   it('treats HTML and component source as watchable', () => {
-    for (const file of ['index.html', 'Page.htm', 'Button.tsx', 'Icon.jsx', 'Card.vue', 'Widget.svelte']) {
+    for (const file of [
+      'index.html',
+      'Page.htm',
+      'Button.tsx',
+      'Icon.jsx',
+      'Card.vue',
+      'Widget.svelte',
+    ]) {
       assert.equal(isWatchableFile(file), true, file)
     }
   })

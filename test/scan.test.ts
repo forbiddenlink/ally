@@ -10,8 +10,9 @@ import { tmpdir } from 'os'
 import { join, resolve } from 'path'
 import { scanCommand } from '../dist/commands/scan.js'
 import type { AllyReport } from '../dist/types/index.js'
+import { chromeSkip } from './chrome.js'
 
-describe('scan command', () => {
+describe('scan command', { skip: chromeSkip }, () => {
   let tempDir: string
   let outputDir: string
   const testFixturesDir = resolve(process.cwd(), 'test-fixtures')
@@ -181,7 +182,17 @@ describe('scan command - URL mode', () => {
       ci: true,
     })
 
-    // Should fail gracefully
+    // Should fail gracefully, and the process must exit non-zero so CI sees the failure
     assert.strictEqual(report, null, 'Should return null for invalid URL')
+    assert.strictEqual(process.exitCode, 1, 'A failed URL scan must set a failing exit code')
+    process.exitCode = 0
+  })
+
+  it('should reject non-http(s) URL schemes', async () => {
+    const report = await scanCommand('.', { url: 'file:///etc/passwd', ci: true })
+
+    assert.strictEqual(report, null, 'file: URLs must not be scanned')
+    assert.strictEqual(process.exitCode, 1)
+    process.exitCode = 0
   })
 })

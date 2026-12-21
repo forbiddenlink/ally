@@ -72,7 +72,10 @@ function formatTime(): string {
   )
 }
 
-function debounce(fn: (filePath: string) => Promise<void>, delay: number): (filePath: string) => void {
+function debounce(
+  fn: (filePath: string) => Promise<void>,
+  delay: number
+): (filePath: string) => void {
   let timeoutId: ReturnType<typeof setTimeout> | null = null
   return (filePath: string) => {
     if (timeoutId) {
@@ -253,7 +256,9 @@ export async function watchCommand(
           console.log(chalk.dim('   No high-confidence source fixes to apply'))
         }
         console.log(
-          chalk.dim('   Component files are not axe-scanned (needs rendered HTML). Use ally scan --url.')
+          chalk.dim(
+            '   Component files are not axe-scanned (needs rendered HTML). Use ally scan --url.'
+          )
         )
         return
       }

@@ -14,6 +14,7 @@ import type { AllyReport, ReportSummary, ScanResult, Severity, Violation } from 
 import {
   type BrowserAdapter,
   type BrowserType,
+  chromeSandboxArgs,
   createBrowser,
   type PageAdapter,
 } from './browser.js'
@@ -293,7 +294,7 @@ export class AccessibilityScanner {
       // Use Puppeteer directly for Chromium (faster, always available)
       this.browser = await puppeteer.launch({
         headless: true,
-        args: ['--no-sandbox', '--disable-setuid-sandbox'],
+        args: chromeSandboxArgs(),
       })
     }
   }

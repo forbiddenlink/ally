@@ -56,7 +56,7 @@ const PUPPETEER_DIAGNOSTICS: PuppeteerDiagnostic[] = [
   {
     pattern: /No usable sandbox/i,
     message: 'Chrome sandbox error (common on Linux/CI)',
-    suggestion: "Try running with '--no-sandbox' flag or configure user namespaces",
+    suggestion: 'Set ALLY_NO_SANDBOX=1 (containers only) or configure user namespaces',
   },
   {
     pattern: /ECONNREFUSED|ERR_CONNECTION_REFUSED/i,

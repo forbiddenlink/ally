@@ -247,3 +247,52 @@ describe('WCAG explanations', () => {
     }
   })
 })
+
+describe('fix command file writes', () => {
+  let dir: string
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'ally-fix-write-'))
+  })
+
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  it('writes $-patterns in fix text literally', async () => {
+    const { writeFixToFile } = await import('../dist/commands/fix.js')
+    const file = join(dir, 'page.html')
+    await writeFile(file, '<p>before</p><button></button><p>after</p>', 'utf-8')
+
+    const result = await writeFixToFile(
+      file,
+      '<button></button>',
+      '<button aria-label="Pay $& now, save $1 and $$">Pay</button>'
+    )
+
+    assert.strictEqual(result.success, true)
+    const written = await readFile(file, 'utf-8')
+    assert.strictEqual(
+      written,
+      '<p>before</p><button aria-label="Pay $& now, save $1 and $$">Pay</button><p>after</p>'
+    )
+  })
+
+  it('confines scan.json paths to the working directory', async () => {
+    const { isInsideCwd } = await import('../dist/commands/fix.js')
+    await writeFile(join(dir, 'page.html'), '<p></p>', 'utf-8')
+
+    assert.strictEqual(isInsideCwd('page.html', dir), true)
+    assert.strictEqual(isInsideCwd(join(dir, 'page.html'), dir), true)
+    assert.strictEqual(isInsideCwd('../outside.html', dir), false)
+    assert.strictEqual(isInsideCwd('/etc/passwd', dir), false)
+    assert.strictEqual(isInsideCwd('.', dir), false)
+  })
+
+  it('exits non-zero when the scan results file is missing', async () => {
+    const { fixCommand } = await import('../dist/commands/fix.js')
+    await fixCommand({ input: join(dir, 'missing.json') })
+    assert.strictEqual(process.exitCode, 1)
+    process.exitCode = 0
+  })
+})

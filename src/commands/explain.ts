@@ -8,8 +8,8 @@ import { readFile } from 'fs/promises'
 import { resolve } from 'path'
 import type { AllyReport, Severity, Violation } from '../types/index.js'
 import { checkCopilotCli } from '../utils/copilot.js'
-import { runCommandSync, splitCommand } from '../utils/exec.js'
 import { suggestInit, suggestRescan } from '../utils/errors.js'
+import { runCommandSync, splitCommand } from '../utils/exec.js'
 import { createSpinner, printBanner, printError, printInfo, printWarning } from '../utils/ui.js'
 
 interface ExplainOptions {
@@ -137,8 +137,7 @@ Keep the explanation concise and actionable.`
 
     try {
       const { file, args: prefix } = splitCommand(command)
-      const copilotArgs =
-        prefix.length > 0 ? [...prefix, 'explain', prompt] : ['-p', prompt]
+      const copilotArgs = prefix.length > 0 ? [...prefix, 'explain', prompt] : ['-p', prompt]
 
       const result = runCommandSync(file, copilotArgs, {
         timeout: 30000,

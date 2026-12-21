@@ -3,7 +3,7 @@
  * Pass user-controlled strings as argv entries, not as interpolated command text.
  */
 
-import { spawn, spawnSync, type SpawnSyncOptions } from 'node:child_process'
+import { type SpawnSyncOptions, spawn, spawnSync } from 'node:child_process'
 
 export interface CommandResult {
   stdout: string

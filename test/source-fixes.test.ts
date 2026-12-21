@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { applyHighConfidenceSourceFixes } from '../src/utils/source-fixes.js'
 import { generateSuggestedFix, getFixConfidence } from '../src/utils/fix-patterns.js'
+import { applyHighConfidenceSourceFixes } from '../src/utils/source-fixes.js'
 
 describe('applyHighConfidenceSourceFixes', () => {
   it('does not auto-apply filename-derived or placeholder image descriptions', () => {
-    for (const source of ['<img src="a8f23c.webp" />', '<img src="hero-banner.jpg" />', '<img />']) {
+    for (const source of [
+      '<img src="a8f23c.webp" />',
+      '<img src="hero-banner.jpg" />',
+      '<img />',
+    ]) {
       assert.deepEqual(applyHighConfidenceSourceFixes(source), { content: source, applied: [] })
     }
   })
@@ -16,7 +20,11 @@ describe('applyHighConfidenceSourceFixes', () => {
   })
 
   it('preserves author-provided descriptions, decorative alternatives and language', () => {
-    for (const source of ['<img src="logo.png" alt="Company logo" />', '<img src="decoration.png" alt="" />', '<html lang="es"><body>Hola</body></html>']) {
+    for (const source of [
+      '<img src="logo.png" alt="Company logo" />',
+      '<img src="decoration.png" alt="" />',
+      '<html lang="es"><body>Hola</body></html>',
+    ]) {
       assert.deepEqual(applyHighConfidenceSourceFixes(source), { content: source, applied: [] })
     }
   })
@@ -38,5 +46,12 @@ describe('applyHighConfidenceSourceFixes', () => {
     const result = applyHighConfidenceSourceFixes('<button tabindex="2">Go</button>')
     assert.match(result.content, /tabindex="0"/)
     assert.deepEqual(result.applied, ['tabindex'])
+  })
+
+  it('does not corrupt viewport tags whose maximum-scale already allows zoom', () => {
+    const input = '<meta name="viewport" content="width=device-width, maximum-scale=10">'
+    const { content, applied } = applyHighConfidenceSourceFixes(input)
+    assert.strictEqual(content, input)
+    assert.deepStrictEqual(applied, [])
   })
 })

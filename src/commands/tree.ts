@@ -7,6 +7,7 @@ import chalk from 'chalk'
 import { spawn } from 'child_process'
 import { platform } from 'os'
 import puppeteer, { type Browser, type Page, type SerializedAXNode } from 'puppeteer'
+import { assertHttpUrl, chromeSandboxArgs } from '../utils/browser.js'
 import { gotoPuppeteer } from '../utils/scanner.js'
 import {
   createSpinner,
@@ -631,7 +632,9 @@ async function speakText(text: string): Promise<void> {
         command = 'powershell'
         args = [
           '-Command',
-          `Add-Type -AssemblyName System.Speech; (New-Object System.Speech.Synthesis.SpeechSynthesizer).Speak('${text.replace(/'/g, "''")}')`,
+          // Text arrives via $env:ALLY_TTS_TEXT: PowerShell treats smart quotes as quote
+          // characters too, so escaping text into the script is not safe.
+          'Add-Type -AssemblyName System.Speech; (New-Object System.Speech.Synthesis.SpeechSynthesizer).Speak($env:ALLY_TTS_TEXT)',
         ]
         break
 
@@ -641,7 +644,10 @@ async function speakText(text: string): Promise<void> {
         return
     }
 
-    const process = spawn(command, args, { stdio: 'inherit' })
+    const process = spawn(command, args, {
+      stdio: 'inherit',
+      env: { ...globalThis.process.env, ALLY_TTS_TEXT: text },
+    })
 
     process.on('close', (code) => {
       if (code === 0) {
@@ -698,12 +704,15 @@ export async function treeCommand(url: string, options: TreeCommandOptions = {})
 
   // Validate URL
   let targetUrl = url
-  if (
-    !targetUrl.startsWith('http://') &&
-    !targetUrl.startsWith('https://') &&
-    !targetUrl.startsWith('file://')
-  ) {
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(targetUrl)) {
     targetUrl = `https://${targetUrl}`
+  }
+  try {
+    assertHttpUrl(targetUrl)
+  } catch (error) {
+    printError(error instanceof Error ? error.message : String(error))
+    process.exitCode = 1
+    return
   }
 
   const spinner = createSpinner(`Fetching accessibility tree from ${targetUrl}...`)
@@ -714,7 +723,7 @@ export async function treeCommand(url: string, options: TreeCommandOptions = {})
   try {
     browser = await puppeteer.launch({
       headless: true,
-      args: ['--no-sandbox', '--disable-setuid-sandbox'],
+      args: chromeSandboxArgs(),
     })
 
     const page = await browser.newPage()

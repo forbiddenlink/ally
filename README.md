@@ -14,16 +14,16 @@ Accessibility CLI that scans for WCAG issues with axe-core, scores each by impac
 
 ## Key features
 
-**Real-time auto-fix.** `ally watch src/ --fix-on-save` applies fixes as you save, only when confidence is at least 90%.
+**Real-time auto-fix.** `ally watch src/ --fix-on-save` applies fixes as you save, only when confidence is at least 90%. Today that covers `input-button-name`, `tabindex` and `meta-viewport`. Fixes that need a human choice, such as `image-alt`, `button-name` and `html-has-lang`, are not auto-applied.
 
 ```bash
 $ ally watch src/ --fix-on-save
 
 ✓ Auto-fix: ON (confidence ≥ 90%)
-📄 Button.tsx changed
+📄 Form.tsx changed
    ✓ Auto-applied 2 fixes
-   • <button> → <button aria-label="Submit">
-   • <img> → <img alt="Logo">
+   • input-button-name: <input type="submit"> → <input value="Submit" type="submit">
+   • tabindex: <div tabindex="5"> → <div tabindex="0">
 ```
 
 **Impact scoring.** Each violation gets a 0-100 impact score, a plain-language reason, and the user groups it affects, so you know what to fix first.
@@ -93,7 +93,7 @@ Options and examples for every command are in [docs/COMMANDS.md](docs/COMMANDS.m
 The ally MCP server is listed in the official MCP Registry as `io.github.forbiddenlink/ally` (npm package `ally-mcp-server`), so MCP clients that read the registry can discover and install it. To run it directly:
 
 ```bash
-npx -y ally-mcp-server
+npx -y ally-mcp-server@1
 ```
 
 ## Documentation

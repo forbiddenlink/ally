@@ -14,6 +14,7 @@ import {
   loadBaseline,
   saveBaseline,
 } from '../utils/baseline.js'
+import { assertHttpUrl } from '../utils/browser.js'
 import { cacheResult, clearCache, getCachedResult } from '../utils/cache.js'
 import { type AllyConfig, loadConfig, loadIgnorePatterns } from '../utils/config.js'
 import {
@@ -351,6 +352,7 @@ async function scanUrl(
   })
 
   try {
+    assertHttpUrl(url)
     await scanner.init()
     const result = await scanner.scanUrl(url, standard)
 
@@ -434,6 +436,7 @@ async function scanUrl(
     } else {
       printError(err.message)
     }
+    process.exitCode = 1
     return null
   } finally {
     await scanner.close()
@@ -601,6 +604,11 @@ async function scanFiles(
     }
 
     // Create report
+    if (errors.length > 0 && results.length === 0) {
+      // Every file failed to scan: report it as a failure, not as zero violations.
+      process.exitCode = 1
+    }
+
     const report = createReport(results)
 
     // Save to history for progress tracking
@@ -683,6 +691,8 @@ async function scanFiles(
       scanSpinner.fail('Scan failed')
     }
     printError(error instanceof Error ? error.message : String(error))
+    // A scan that never ran must not look like a clean run to CI.
+    process.exitCode = 1
     return null
   } finally {
     await scanner.close()
