@@ -434,3 +434,66 @@ describe('MCP server hardening', () => {
     assert.strictEqual(displayPath(join(root, 'src', 'A.tsx')), join('src', 'A.tsx'))
   })
 })
+
+describe('scan_accessibility tool confinement', () => {
+  it('rejects a scan path outside the working directory', async () => {
+    const { spawn } = await import('node:child_process')
+    const server = spawn(process.execPath, ['mcp-server/dist/index.js'], {
+      stdio: ['pipe', 'pipe', 'ignore'],
+    })
+    const responses = new Map<
+      number,
+      { result?: { content: { text: string }[]; isError?: boolean } }
+    >()
+    let buffer = ''
+    server.stdout.on('data', (chunk) => {
+      buffer += chunk
+      const lines = buffer.split('\n')
+      buffer = lines.pop() ?? ''
+      for (const line of lines) {
+        if (!line.trim()) continue
+        const message = JSON.parse(line)
+        if (typeof message.id === 'number') responses.set(message.id, message)
+      }
+    })
+    const send = (message: object) => server.stdin.write(`${JSON.stringify(message)}\n`)
+    const waitFor = async (id: number) => {
+      for (let i = 0; i < 200 && !responses.has(id); i++) {
+        await new Promise((r) => setTimeout(r, 50))
+      }
+      const response = responses.get(id)
+      assert.ok(response, `no response for request ${id}`)
+      return response
+    }
+    try {
+      send({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: {
+          protocolVersion: '2025-06-18',
+          capabilities: {},
+          clientInfo: { name: 'test', version: '0' },
+        },
+      })
+      await waitFor(1)
+      send({ jsonrpc: '2.0', method: 'notifications/initialized' })
+      for (const [id, path] of [
+        [2, '..'],
+        [3, tmpdir()],
+      ] as const) {
+        send({
+          jsonrpc: '2.0',
+          id,
+          method: 'tools/call',
+          params: { name: 'scan_accessibility', arguments: { path } },
+        })
+        const response = await waitFor(id)
+        assert.strictEqual(response.result?.isError, true)
+        assert.match(response.result?.content[0].text ?? '', /inside the current working directory/)
+      }
+    } finally {
+      server.kill()
+    }
+  })
+})

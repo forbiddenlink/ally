@@ -2247,7 +2247,9 @@ server.tool(
       if (url) {
         args.push('--url', url, '--', '.')
       } else {
-        args.push('--', targetPath || '.')
+        // Same cwd confinement as the other tools: scan output is returned to the model.
+        const confined = await confineToDir(targetPath || '.')
+        args.push('--', displayPath(confined))
       }
 
       const result = await runAlly(args)
