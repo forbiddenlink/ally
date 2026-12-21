@@ -199,7 +199,7 @@ Ally has a standalone MCP server package, `ally-mcp-server`, that provides proje
     "ally-patterns": {
       "type": "local",
       "command": "npx",
-      "args": ["-y", "ally-mcp-server@1"]
+      "args": ["-y", "ally-mcp-server@2"]
     }
   }
 }
