@@ -60,19 +60,21 @@ runs:
     - name: Setup Node.js
       uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
       with:
-        node-version: '20'
+        node-version: '22'
 
     - name: Install ally from this checkout
       shell: bash
       working-directory: ${{ github.action_path }}
+      env:
+        ACTION_PATH: ${{ github.action_path }}
       run: |
         set -euo pipefail
         corepack enable
-        corepack prepare pnpm@10.34.5 --activate
+        corepack prepare pnpm@10.34.9 --activate
         pnpm install --frozen-lockfile
         pnpm run build:all
         mkdir -p "$HOME/.local/bin"
-        printf '#!/bin/sh\nexec node %q "$@"\n' "${{ github.action_path }}/dist/cli.js" > "$HOME/.local/bin/ally"
+        printf '#!/bin/sh\nexec node %q "$@"\n' "$ACTION_PATH/dist/cli.js" > "$HOME/.local/bin/ally"
         chmod +x "$HOME/.local/bin/ally"
         echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
@@ -88,13 +90,14 @@ runs:
         ALLY_FAIL_ON_REGRESSION: ${{ inputs.fail-on-regression }}
         ALLY_OUTPUT: ${{ inputs.output }}
         ALLY_THRESHOLD: ${{ inputs.threshold }}
+        # GitHub's Ubuntu runners block the unprivileged user namespaces Chrome's
+        # sandbox needs, so the action opts out explicitly. Local runs keep it.
+        ALLY_NO_SANDBOX: '1'
       run: |
         set -u
         args=(scan)
         if [ -n "${ALLY_URL:-}" ]; then
           args+=(--url "$ALLY_URL")
-        else
-          args+=("$ALLY_PATH")
         fi
         if [ -n "${ALLY_MAX_FILES:-}" ]; then
           args+=(--max-files "$ALLY_MAX_FILES")
@@ -109,17 +112,31 @@ runs:
           args+=(--fail-on-regression)
         fi
         args+=(-o "$ALLY_OUTPUT" --json)
+        # The path goes last, after "--", so a path starting with "-" is never read as an option.
+        if [ -z "${ALLY_URL:-}" ]; then
+          args+=(-- "$ALLY_PATH")
+        fi
 
+        # A scan.json left in the workspace (stale, or committed in a PR) must never be read as this run's result.
+        rm -f "$ALLY_OUTPUT/scan.json"
+
+        SCAN_EXIT=0
         ally "${args[@]}" > scan-output.txt 2>&1 || SCAN_EXIT=$?
 
         NO_FILES_FOUND=false
         if [ -f "$ALLY_OUTPUT/scan.json" ]; then
           SCORE=$(jq -r '.summary.score // 0' "$ALLY_OUTPUT/scan.json")
           VIOLATIONS=$(jq -r '.summary.totalViolations // 0' "$ALLY_OUTPUT/scan.json")
-        elif [ -n "${ALLY_URL:-}" ]; then
-          # A URL scan that writes no report failed (timeout, DNS, TLS). Scoring
-          # it 100 would report a broken scan as a perfect one.
-          echo "::error::URL scan produced no report"
+        elif [ -z "${ALLY_URL:-}" ] && grep -q 'No HTML files found' scan-output.txt; then
+          # An empty path is a distinct, non-failing outcome, not a broken scan.
+          SCORE=100
+          VIOLATIONS=0
+          NO_FILES_FOUND=true
+          echo "::notice::No scannable HTML files found in $ALLY_PATH"
+        elif [ "$SCAN_EXIT" -ne 0 ] || [ -n "${ALLY_URL:-}" ]; then
+          # No report plus a failed exit (browser launch, timeout, DNS, TLS) is a broken
+          # scan. Scoring it 100 would report a broken scan as a perfect one.
+          echo "::error::Accessibility scan produced no report (exit code $SCAN_EXIT)"
           cat scan-output.txt
           exit 1
         else
@@ -129,13 +146,23 @@ runs:
           echo "::notice::No scannable HTML files found in $ALLY_PATH"
         fi
 
+        case "$SCORE$VIOLATIONS" in
+          ''|*[!0-9]*)
+            echo "::error::scan.json holds a non-numeric score or violation count"
+            exit 1
+            ;;
+        esac
+
         echo "score=$SCORE" >> "$GITHUB_OUTPUT"
         echo "violations=$VIOLATIONS" >> "$GITHUB_OUTPUT"
         echo "report=$ALLY_OUTPUT/scan.json" >> "$GITHUB_OUTPUT"
 
         if [ "$ALLY_COMPARE_BASELINE" = "true" ]; then
-          IMPROVED=$(grep -oP 'Improved:\s*\K\d+' scan-output.txt 2>/dev/null || echo "0")
-          REGRESSED=$(grep -oP 'Regressed:\s*\K\d+' scan-output.txt 2>/dev/null || echo "0")
+          # Portable across GNU and BSD runners (grep -P is GNU-only).
+          IMPROVED=$(sed -nE 's/.*Improved:[[:space:]]*([0-9]+).*/\1/p' scan-output.txt | head -n 1)
+          REGRESSED=$(sed -nE 's/.*Regressed:[[:space:]]*([0-9]+).*/\1/p' scan-output.txt | head -n 1)
+          IMPROVED=${IMPROVED:-0}
+          REGRESSED=${REGRESSED:-0}
           echo "improved=$IMPROVED" >> "$GITHUB_OUTPUT"
           echo "regressed=$REGRESSED" >> "$GITHUB_OUTPUT"
           echo "Baseline Comparison:"
@@ -147,7 +174,7 @@ runs:
           exit 0
         fi
 
-        if [ -n "${SCAN_EXIT:-}" ] && [ "$SCAN_EXIT" -ne 0 ]; then
+        if [ "$SCAN_EXIT" -ne 0 ]; then
           echo "::error::Accessibility scan failed with exit code $SCAN_EXIT"
           if [ "$ALLY_FAIL_ON_REGRESSION" = "true" ]; then
             echo "::error::Regressions detected in accessibility baseline comparison"
@@ -162,45 +189,39 @@ runs:
 
     - name: Generate report artifact
       shell: bash
+      env:
+        ALLY_OUTPUT: ${{ inputs.output }}
       run: |
-        if [ -f "${{ inputs.output }}/scan.json" ]; then
-          ally report -o "${{ inputs.output }}/ACCESSIBILITY.md"
+        if [ -f "$ALLY_OUTPUT/scan.json" ]; then
+          ally report -o "$ALLY_OUTPUT/ACCESSIBILITY.md"
         else
-          mkdir -p "${{ inputs.output }}"
-          echo "# Accessibility Report" > "${{ inputs.output }}/ACCESSIBILITY.md"
-          echo "" >> "${{ inputs.output }}/ACCESSIBILITY.md"
-          echo "No HTML files found to scan." >> "${{ inputs.output }}/ACCESSIBILITY.md"
+          mkdir -p "$ALLY_OUTPUT"
+          {
+            echo "# Accessibility Report"
+            echo ""
+            echo "No HTML files found to scan."
+          } > "$ALLY_OUTPUT/ACCESSIBILITY.md"
         fi
-      
-    - name: Comment on PR with results
-      if: github.event_name == 'pull_request'
+
+    - name: Write job summary
       shell: bash
+      env:
+        ALLY_SCORE: ${{ steps.scan.outputs.score }}
+        ALLY_VIOLATIONS: ${{ steps.scan.outputs.violations }}
+        ALLY_IMPROVED: ${{ steps.scan.outputs.improved }}
+        ALLY_REGRESSED: ${{ steps.scan.outputs.regressed }}
       run: |
-        SCORE=${{ steps.scan.outputs.score }}
-        VIOLATIONS=${{ steps.scan.outputs.violations }}
-        IMPROVED=${{ steps.scan.outputs.improved }}
-        REGRESSED=${{ steps.scan.outputs.regressed }}
-        
-        # Build comment with results
         {
-          echo "## ♿ Accessibility Report"
+          echo "## Accessibility report"
           echo ""
-          echo "Score: \`$SCORE/100\`"
-          echo "Violations: \`$VIOLATIONS\`"
-          echo ""
-          
-          if [ -n "$IMPROVED" ] && [ "$IMPROVED" -gt 0 ]; then
-            echo "✅ Improved: $IMPROVED files"
+          echo "Score: \`$ALLY_SCORE/100\`"
+          echo "Violations: \`$ALLY_VIOLATIONS\`"
+          if [ -n "$ALLY_IMPROVED" ] && [ "$ALLY_IMPROVED" -gt 0 ]; then
+            echo ""
+            echo "Improved: $ALLY_IMPROVED files"
           fi
-          
-          if [ -n "$REGRESSED" ] && [ "$REGRESSED" -gt 0 ]; then
-            echo "⚠️ Regressed: $REGRESSED files"
+          if [ -n "$ALLY_REGRESSED" ] && [ "$ALLY_REGRESSED" -gt 0 ]; then
+            echo ""
+            echo "Regressed: $ALLY_REGRESSED files"
           fi
-        } > /tmp/comment.txt
-        
-        # Post to PR if possible
-        if [ -z "$GITHUB_TOKEN" ]; then
-          echo "GITHUB_TOKEN not available, skipping PR comment"
-        else
-          cat /tmp/comment.txt
-        fi
+        } >> "$GITHUB_STEP_SUMMARY"

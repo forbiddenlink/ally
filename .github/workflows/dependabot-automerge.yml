@@ -59,7 +59,8 @@ jobs:
               exit 0
             fi
             echo "CI green -> merging"
-            gh pr merge --squash --delete-branch "$PR_URL"
+            # Merge only the commit whose CI was checked; a newer push waits for its own run.
+            gh pr merge --squash --delete-branch --match-head-commit "$SHA" "$PR_URL"
             exit 0
           done
           echo "Timed out waiting for CI (30 min); leaving PR open."
