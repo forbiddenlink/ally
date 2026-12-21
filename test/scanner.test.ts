@@ -15,8 +15,9 @@ import {
   findHtmlFiles,
   generateSummary,
 } from '../dist/utils/scanner.js'
+import { chromeSkip } from './chrome.js'
 
-describe('AccessibilityScanner', () => {
+describe('AccessibilityScanner', { skip: chromeSkip }, () => {
   let scanner: AccessibilityScanner
 
   before(async () => {
@@ -59,7 +60,9 @@ describe('AccessibilityScanner', () => {
   })
 })
 
-describe('AccessibilityScanner.scanUrl with a connection that never closes', () => {
+describe('AccessibilityScanner.scanUrl with a connection that never closes', {
+  skip: chromeSkip,
+}, () => {
   // Analytics beacons, event streams and polling keep requests open, so the
   // page never reaches network idle even though it finished loading.
   let server: Server

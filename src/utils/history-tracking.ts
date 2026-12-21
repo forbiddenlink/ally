@@ -9,6 +9,7 @@ import { existsSync } from 'fs'
 import { mkdir, readFile, writeFile } from 'fs/promises'
 import { resolve } from 'path'
 import type { AllyReport } from '../types/index.js'
+import { runCommandSync } from './exec.js'
 
 export interface HistoryEntry {
   timestamp: string
@@ -83,11 +84,16 @@ export async function saveHistoryEntry(
   let commit: string | undefined
 
   try {
-    const { execSync } = await import('child_process')
-    branch = execSync('git rev-parse --abbrev-ref HEAD', { encoding: 'utf-8' }).trim()
-    commit = execSync('git rev-parse --short HEAD', { encoding: 'utf-8' }).trim()
+    // Pipe stderr so "not a git repository" never reaches the user's terminal.
+    const quiet = { stdio: ['ignore', 'pipe', 'pipe'] as ['ignore', 'pipe', 'pipe'] }
+    const branchResult = runCommandSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], quiet)
+    const commitResult = runCommandSync('git', ['rev-parse', '--short', 'HEAD'], quiet)
+    if (branchResult.status === 0 && commitResult.status === 0) {
+      branch = branchResult.stdout.trim()
+      commit = commitResult.stdout.trim()
+    }
   } catch {
-    // Git not available or not a git repo
+    // Git not installed
   }
 
   const entry: HistoryEntry = {

@@ -3,11 +3,12 @@
  */
 
 import chalk from 'chalk'
-import { execSync } from 'child_process'
 import { existsSync, readFileSync } from 'fs'
 import { createRequire } from 'module'
 import { dirname, join, resolve } from 'path'
 import { fileURLToPath } from 'url'
+import { chromeSandboxArgs } from '../utils/browser.js'
+import { runCommandSync } from '../utils/exec.js'
 import { printBanner } from '../utils/ui.js'
 
 // ESM equivalent of __dirname
@@ -26,12 +27,16 @@ function getNodeVersion(): string {
   return process.version.replace('v', '')
 }
 
+/** Minimum Node.js version, matching `engines.node` (>=20.17) in package.json. */
+export const MIN_NODE_VERSION: readonly [number, number] = [20, 17]
+
 /**
- * Parse a semver string and return major version number
+ * True when a "major.minor.patch" version meets MIN_NODE_VERSION.
  */
-function parseMajorVersion(version: string): number {
-  const match = version.match(/^(\d+)/)
-  return match ? parseInt(match[1], 10) : 0
+export function meetsMinNodeVersion(version: string): boolean {
+  const [major = 0, minor = 0] = version.split('.').map((part) => parseInt(part, 10) || 0)
+  const [minMajor, minMinor] = MIN_NODE_VERSION
+  return major > minMajor || (major === minMajor && minor >= minMinor)
 }
 
 /**
@@ -39,8 +44,7 @@ function parseMajorVersion(version: string): number {
  */
 function commandExists(command: string): boolean {
   try {
-    execSync(`which ${command}`, { stdio: 'ignore' })
-    return true
+    return runCommandSync('which', [command], { stdio: 'ignore' }).status === 0
   } catch {
     return false
   }
@@ -81,7 +85,7 @@ async function checkPuppeteerBrowser(): Promise<CheckResult> {
     const puppeteer = await import('puppeteer')
     const browser = await puppeteer.default.launch({
       headless: true,
-      args: ['--no-sandbox', '--disable-setuid-sandbox'],
+      args: chromeSandboxArgs(),
     })
     await browser.close()
     return { status: 'pass', message: 'Puppeteer browser installed' }
@@ -106,8 +110,8 @@ async function checkPuppeteerBrowser(): Promise<CheckResult> {
 function checkMcpServer(): CheckResult {
   const cwd = process.cwd()
 
-  // Check for mcp-server in node_modules (installed package)
-  const nodeModulesPath = join(cwd, 'node_modules', 'ally-a11y', 'mcp-server', 'dist', 'index.js')
+  // Check for the ally-mcp-server package in node_modules
+  const nodeModulesPath = join(cwd, 'node_modules', 'ally-mcp-server', 'dist', 'index.js')
   if (existsSync(nodeModulesPath)) {
     return { status: 'pass', message: 'MCP server configured (via node_modules)' }
   }
@@ -203,11 +207,11 @@ export async function doctorCommand(): Promise<void> {
 
   // 1. Check Node.js version
   const nodeVersion = getNodeVersion()
-  const nodeMajor = parseMajorVersion(nodeVersion)
-  if (nodeMajor >= 18) {
-    results.push({ status: 'pass', message: `Node.js ${nodeVersion} (>=18 required)` })
+  const required = `>=${MIN_NODE_VERSION.join('.')} required`
+  if (meetsMinNodeVersion(nodeVersion)) {
+    results.push({ status: 'pass', message: `Node.js ${nodeVersion} (${required})` })
   } else {
-    results.push({ status: 'fail', message: `Node.js ${nodeVersion} (>=18 required)` })
+    results.push({ status: 'fail', message: `Node.js ${nodeVersion} (${required})` })
     hasFailures = true
   }
 

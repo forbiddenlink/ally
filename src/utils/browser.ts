@@ -6,6 +6,36 @@
 
 import type { Browser as PuppeteerBrowser, Page as PuppeteerPage } from 'puppeteer'
 
+/**
+ * Chrome launch flags. The sandbox stays on unless it cannot work: running as root
+ * (Chrome refuses to sandbox as root) or an explicit ALLY_NO_SANDBOX=1 opt-out for
+ * containers and CI runners without user namespaces. Scanned pages are untrusted,
+ * so the sandbox is the boundary between them and the host.
+ */
+export function chromeSandboxArgs(env: NodeJS.ProcessEnv = process.env): string[] {
+  const isRoot = typeof process.getuid === 'function' && process.getuid() === 0
+  if (isRoot || env.ALLY_NO_SANDBOX === '1') {
+    return ['--no-sandbox', '--disable-setuid-sandbox']
+  }
+  return []
+}
+
+/**
+ * Reject anything but http(s): file:, javascript:, data: and chrome: URLs would let a
+ * scan target read local files or browser internals.
+ */
+export function assertHttpUrl(url: string): void {
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    throw new Error(`Invalid URL: ${url}`)
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(`Only http and https URLs can be scanned (got ${parsed.protocol})`)
+  }
+}
+
 export type BrowserType = 'chromium' | 'firefox' | 'webkit'
 
 /**
@@ -158,7 +188,7 @@ class PuppeteerBrowserAdapter implements BrowserAdapter {
     const puppeteer = await import('puppeteer')
     this.browser = await puppeteer.default.launch({
       headless: true,
-      args: ['--no-sandbox', '--disable-setuid-sandbox'],
+      args: chromeSandboxArgs(),
     })
   }
 
