@@ -93,7 +93,7 @@ export const FIX_CONFIDENCE: Record<string, number> = {
 
   // === DOCUMENT STRUCTURE ===
   'html-has-lang': 0.5, // Default English is a guess; require author review
-  'document-title': 0.9, // Simple addition but needs real title
+  'document-title': 0.6, // Inserts a placeholder title; never auto-apply
   'meta-viewport': 0.95, // Regex replacement is reliable
 
   // === HEADING STRUCTURE ===
@@ -296,14 +296,18 @@ export const FIX_PATTERNS: Record<string, FixPatternFn> = {
 
   'meta-viewport': (html) => {
     // Fix viewport to allow user scaling
-    if (!html.includes('user-scalable=no') && !html.includes('maximum-scale=1')) {
+    // Match whole values only: maximum-scale=10 or =1.5 still allow zoom and must stay.
+    const userScalableNo = /,?\s*user-scalable\s*=\s*(?:no|0)(?![\w.])/gi
+    const maxScaleOne = /,?\s*maximum-scale\s*=\s*1(?:\.0*)?(?![\d.])/gi
+    if (!userScalableNo.test(html) && !maxScaleOne.test(html)) {
       return null
     }
     return html
-      .replace(/,?\s*user-scalable\s*=\s*no/gi, '')
-      .replace(/,?\s*maximum-scale\s*=\s*1(\.0)?/gi, '')
+      .replace(userScalableNo, '')
+      .replace(maxScaleOne, '')
+      .replace(/content=(["'])\s*,\s*/g, 'content=$1')
       .replace(/content="([^"]*),\s*,/g, 'content="$1,')
-      .replace(/,\s*"/g, '"')
+      .replace(/,\s*(["'])/g, '$1')
   },
 
   // === HEADING STRUCTURE ===
@@ -423,12 +427,16 @@ export const FIX_PATTERNS: Record<string, FixPatternFn> = {
   'aria-valid-attr-value': (html) => {
     // Fix common invalid ARIA values
     // aria-expanded, aria-checked, etc. should be "true" or "false"
-    return html
-      .replace(/aria-expanded=["'](?!true|false)[^"']*["']/gi, 'aria-expanded="false"')
-      .replace(/aria-checked=["'](?!true|false|mixed)[^"']*["']/gi, 'aria-checked="false"')
-      .replace(/aria-selected=["'](?!true|false)[^"']*["']/gi, 'aria-selected="false"')
-      .replace(/aria-pressed=["'](?!true|false|mixed)[^"']*["']/gi, 'aria-pressed="false"')
-      .replace(/aria-hidden=["'](?!true|false)[^"']*["']/gi, 'aria-hidden="true"')
+    return (
+      html
+        .replace(/aria-expanded=["'](?!true|false)[^"']*["']/gi, 'aria-expanded="false"')
+        .replace(/aria-checked=["'](?!true|false|mixed)[^"']*["']/gi, 'aria-checked="false"')
+        .replace(/aria-selected=["'](?!true|false)[^"']*["']/gi, 'aria-selected="false"')
+        .replace(/aria-pressed=["'](?!true|false|mixed)[^"']*["']/gi, 'aria-pressed="false"')
+        // An invalid aria-hidden value is treated as unset, so content is visible today.
+        // Normalize to "false" to keep it visible instead of hiding it.
+        .replace(/aria-hidden=["'](?!true|false)[^"']*["']/gi, 'aria-hidden="false"')
+    )
   },
 
   // === KEYBOARD NAVIGATION ===

@@ -5,9 +5,9 @@
 import boxen from 'boxen'
 import chalk from 'chalk'
 import { spawn } from 'child_process'
-import { existsSync } from 'fs'
+import { existsSync, realpathSync } from 'fs'
 import { mkdir, readFile, writeFile } from 'fs/promises'
-import { dirname, resolve } from 'path'
+import { dirname, isAbsolute, relative, resolve } from 'path'
 import * as readline from 'readline'
 import type { AllyReport, FixResult, Severity, Violation } from '../types/index.js'
 import {
@@ -227,6 +227,7 @@ export async function fixCommand(options: FixOptions = {}): Promise<void> {
   if (!existsSync(reportPath)) {
     spinner.stop()
     suggestInit(reportPath)
+    process.exitCode = 1
     return
   }
 
@@ -242,6 +243,7 @@ export async function fixCommand(options: FixOptions = {}): Promise<void> {
     } else {
       printError(error instanceof Error ? error.message : String(error))
     }
+    process.exitCode = 1
     return
   }
 
@@ -326,7 +328,7 @@ export async function fixCommand(options: FixOptions = {}): Promise<void> {
       )
 
       for (const violation of violations) {
-        const result = await processViolation(file, violation, { auto, dryRun, aiAlt })
+        const result = await processViolation(file, violation, { auto, dryRun, aiAlt, yes })
         fixResults.push(result)
 
         if (result.fixed) {
@@ -626,11 +628,30 @@ async function runInteractiveReview(
   })
 }
 
+/**
+ * True when a path from scan.json resolves inside the working directory.
+ * scan.json can come from a PR or another machine, so `fix` must not write outside cwd.
+ */
+export function isInsideCwd(file: string, cwd: string = process.cwd()): boolean {
+  try {
+    const root = realpathSync(cwd)
+    const target = existsSync(file) ? realpathSync(resolve(cwd, file)) : resolve(root, file)
+    const rel = relative(root, target)
+    return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)
+  } catch {
+    return false
+  }
+}
+
 function groupViolationsByFile(report: AllyReport, severity?: Severity): FileViolation[] {
   const fileMap = new Map<string, Violation[]>()
 
   for (const result of report.results) {
     if (!result.file) continue
+    if (!isInsideCwd(result.file)) {
+      printWarning(`Skipping ${result.file}: outside the current directory`)
+      continue
+    }
 
     for (const violation of result.violations) {
       if (severity && violation.impact !== severity) continue
@@ -668,7 +689,7 @@ function groupViolationsByFile(report: AllyReport, severity?: Severity): FileVio
 /**
  * Write a fix to a file by replacing the old HTML with the new HTML
  */
-async function writeFixToFile(
+export async function writeFixToFile(
   filePath: string,
   oldHtml: string,
   newHtml: string
@@ -680,7 +701,8 @@ async function writeFixToFile(
 
     // Strategy 1: Direct match
     if (content.includes(normalizedOld)) {
-      content = content.replace(normalizedOld, newHtml)
+      // A replacer function keeps `$&`, `$1` and `$$` in the fix text literal.
+      content = content.replace(normalizedOld, () => newHtml)
       await writeFile(filePath, content, 'utf-8')
       return { success: true }
     }
@@ -705,7 +727,7 @@ async function writeFixToFile(
           const regex = new RegExp(flexiblePattern, 'i')
 
           if (regex.test(content)) {
-            content = content.replace(regex, newTagMatch[0])
+            content = content.replace(regex, () => newTagMatch[0])
             await writeFile(filePath, content, 'utf-8')
             return { success: true }
           }
@@ -723,11 +745,14 @@ async function writeFixToFile(
               // Update existing lang attribute
               content = content.replace(
                 /(<html[^>]*\s)lang=["'][^"']*["']/i,
-                `$1lang="${langAttr[1]}"`
+                (_match, prefix: string) => `${prefix}lang="${langAttr[1]}"`
               )
             } else {
               // Add lang attribute
-              content = content.replace(/<html(\s|>)/i, `<html lang="${langAttr[1]}"$1`)
+              content = content.replace(
+                /<html(\s|>)/i,
+                (_match, next: string) => `<html lang="${langAttr[1]}"${next}`
+              )
             }
             await writeFile(filePath, content, 'utf-8')
             return { success: true }
@@ -747,7 +772,7 @@ async function writeFixToFile(
           const regex = new RegExp(flexiblePattern, 'i')
 
           if (regex.test(content)) {
-            content = content.replace(regex, newTagMatch[0])
+            content = content.replace(regex, () => newTagMatch[0])
             await writeFile(filePath, content, 'utf-8')
             return { success: true }
           }
@@ -765,7 +790,7 @@ async function writeFixToFile(
 async function processViolation(
   file: string,
   violation: Violation,
-  options: { auto: boolean; dryRun: boolean; aiAlt: boolean }
+  options: { auto: boolean; dryRun: boolean; aiAlt: boolean; yes: boolean }
 ): Promise<FixResult> {
   const severityColors: Record<Severity, (text: string) => string> = {
     critical: chalk.red.bold,
@@ -839,9 +864,12 @@ async function processViolation(
 
         if (aiResult.success && aiResult.altText) {
           // Replace the placeholder with AI-generated alt text
+          // Drop any existing alt (often alt="") so the tag never carries two.
+          const altText = aiResult.altText.replace(/"/g, '&quot;')
           suggestedFix = node.html.replace(
             /<img([^>]*)>/i,
-            `<img alt="${aiResult.altText.replace(/"/g, '&quot;')}"$1>`
+            (_match, attrs: string) =>
+              `<img alt="${altText}"${attrs.replace(/\s+alt\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]*)/gi, '')}>`
           )
           confidence = aiResult.confidence ?? 0.85
           usedAi = true
@@ -897,8 +925,8 @@ async function processViolation(
     }
   }
 
-  // Prompt for action
-  const action = await promptForAction()
+  // --yes accepts every suggestion without prompting
+  const action = options.yes ? 'y' : await promptForAction()
 
   switch (action) {
     case 'y':
@@ -988,11 +1016,15 @@ async function applyFix(file: string, violation: Violation): Promise<FixResult> 
     console.log(chalk.dim(`   copilot -p "Fix: ${violation.help} in ${file}"`))
   }
 
-  // Fall back to showing suggested fix
-  if (suggestedFix) {
-    console.log(chalk.green('   ✓ Suggested fix shown above'))
+  // Fall back to writing the suggested fix the user accepted
+  if (suggestedFix && node) {
+    const writeResult = await writeFixToFile(file, node.html, suggestedFix)
+    if (!writeResult.success) {
+      console.log(chalk.yellow(`   → Not applied (${writeResult.error})`))
+      return { file, line: 0, violation: violation.id, fixed: false, skipped: true }
+    }
+    console.log(chalk.green('   ✓ Applied suggested fix'))
 
-    // Save suggested fix to history (user accepted the suggestion)
     await saveFixHistory({
       timestamp: new Date().toISOString(),
       issueType: violation.id,
@@ -1006,7 +1038,7 @@ async function applyFix(file: string, violation: Violation): Promise<FixResult> 
       file,
       line: 0,
       violation: violation.id,
-      fixed: true, // Mark as fixed since user accepted suggestion
+      fixed: true,
       skipped: false,
     }
   }

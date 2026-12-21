@@ -253,6 +253,24 @@ describe('Fix Patterns', () => {
       assert.ok(!result?.includes('maximum-scale=1'))
     })
 
+    it('keeps maximum-scale values above 1, which still allow zoom', () => {
+      for (const value of ['10', '1.5', '2']) {
+        const result = FIX_PATTERNS['meta-viewport'](
+          `<meta name="viewport" content="width=device-width, maximum-scale=${value}">`,
+          mockViolation('meta-viewport')
+        )
+        assert.strictEqual(result, null, `maximum-scale=${value} must be left alone`)
+      }
+    })
+
+    it('removes maximum-scale=1.0 and leaves a valid content list', () => {
+      const result = FIX_PATTERNS['meta-viewport'](
+        '<meta name="viewport" content="maximum-scale=1.0, width=device-width, user-scalable=no">',
+        mockViolation('meta-viewport')
+      )
+      assert.strictEqual(result, '<meta name="viewport" content="width=device-width">')
+    })
+
     it('should return null for valid viewport', () => {
       const result = FIX_PATTERNS['meta-viewport'](
         '<meta name="viewport" content="width=device-width">',
