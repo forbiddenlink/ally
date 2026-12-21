@@ -90,7 +90,7 @@ async function writeCursorMcpConfig(cwd: string, force: boolean): Promise<void> 
   const cursorMcpPath = join(cursorDir, 'mcp.json')
   const allyServer = {
     command: 'npx',
-    args: ['-y', 'ally-mcp-server@1'],
+    args: ['-y', 'ally-mcp-server@2'],
   }
 
   if (!existsSync(cursorDir)) {
@@ -157,7 +157,7 @@ export async function initCommand(options: InitOptions = {}): Promise<void> {
           type: 'local',
           command: 'npx',
           tools: ['*'],
-          args: ['-y', 'ally-mcp-server@1'],
+          args: ['-y', 'ally-mcp-server@2'],
           env: {},
         },
       },

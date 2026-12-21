@@ -53,6 +53,13 @@ copilot auth login
 
 Requires Node.js 20.17+.
 
+### Upgrading to 2.0
+
+- Chrome's sandbox now stays on in CI. If Chrome fails to launch on a GitHub Ubuntu runner or in a container that does not run as root, set `ALLY_NO_SANDBOX=1`. The ally GitHub Action sets it for you.
+- `ally scan` exits 1 when a path has no HTML files, and when every target fails to scan. Previously both exited 0.
+- `ally tree` accepts only `http` and `https` URLs. Serve local files over HTTP instead of using `file://`.
+- MCP configs should run `npx -y ally-mcp-server@2`. `ally init` writes this for you. Configs that point at `node_modules/ally-a11y/mcp-server` no longer work, because that path is not in the package.
+
 ## Commands
 
 ```bash
@@ -93,7 +100,7 @@ Options and examples for every command are in [docs/COMMANDS.md](docs/COMMANDS.m
 The ally MCP server is listed in the official MCP Registry as `io.github.forbiddenlink/ally` (npm package `ally-mcp-server`), so MCP clients that read the registry can discover and install it. To run it directly:
 
 ```bash
-npx -y ally-mcp-server@1
+npx -y ally-mcp-server@2
 ```
 
 ## Documentation

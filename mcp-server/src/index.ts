@@ -28,7 +28,7 @@ import {
 // Create server instance
 const server = new McpServer({
   name: 'ally-patterns',
-  version: '1.0.2',
+  version: '2.0.0',
 })
 
 // Telemetry to track tool usage
