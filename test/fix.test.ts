@@ -278,6 +278,30 @@ describe('fix command file writes', () => {
     )
   })
 
+  it('fixes tags whose attributes contain regex characters', async () => {
+    const { writeFixToFile } = await import('../dist/commands/fix.js')
+    const file = join(dir, 'page.html')
+    await writeFile(
+      file,
+      '<img src="aXpng">\n<img  src="a.png?w=1">\n<button  class="w-[10px]">x</button>',
+      'utf-8'
+    )
+
+    const img = await writeFixToFile(file, '<img src="a.png?w=1">', '<img src="a.png?w=1" alt="A">')
+    const button = await writeFixToFile(
+      file,
+      '<button class="w-[10px]">',
+      '<button class="w-[10px]" aria-label="Go">'
+    )
+    const missing = await writeFixToFile(file, '<img src="a.png">', '<img src="a.png" alt="B">')
+
+    assert.deepStrictEqual([img.success, button.success, missing.success], [true, true, false])
+    assert.strictEqual(
+      await readFile(file, 'utf-8'),
+      '<img src="aXpng">\n<img src="a.png?w=1" alt="A">\n<button class="w-[10px]" aria-label="Go">x</button>'
+    )
+  })
+
   it('confines scan.json paths to the working directory', async () => {
     const { isInsideCwd } = await import('../dist/commands/fix.js')
     await writeFile(join(dir, 'page.html'), '<p></p>', 'utf-8')
