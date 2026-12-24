@@ -687,6 +687,18 @@ function groupViolationsByFile(report: AllyReport, severity?: Severity): FileVio
 }
 
 /**
+ * Match a tag literally, except that any run of whitespace matches `whitespace`.
+ * Attribute values can hold regex characters (`src="a.png?w=1"`, `class="w-[10px]"`).
+ */
+function flexibleTagRegex(tag: string, whitespace: string): RegExp {
+  const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(
+    escaped.replace(/\s+/g, () => whitespace),
+    'i'
+  )
+}
+
+/**
  * Write a fix to a file by replacing the old HTML with the new HTML
  */
 export async function writeFixToFile(
@@ -721,10 +733,7 @@ export async function writeFixToFile(
 
         if (oldTagMatch && newTagMatch) {
           // Find this tag in the file with flexible whitespace
-          const flexiblePattern = oldTagMatch[0]
-            .replace(/\s+/g, '\\s+')
-            .replace(/([<>="'])/g, '\\$1')
-          const regex = new RegExp(flexiblePattern, 'i')
+          const regex = flexibleTagRegex(oldTagMatch[0], '\\s+')
 
           if (regex.test(content)) {
             content = content.replace(regex, () => newTagMatch[0])
@@ -766,10 +775,7 @@ export async function writeFixToFile(
         const newTagMatch = newHtml.match(new RegExp(`^<${tagName}[^>]*>`, 'i'))
 
         if (oldTagMatch && newTagMatch) {
-          const flexiblePattern = oldTagMatch[0]
-            .replace(/\s+/g, '\\s*')
-            .replace(/([<>="'])/g, '\\$1')
-          const regex = new RegExp(flexiblePattern, 'i')
+          const regex = flexibleTagRegex(oldTagMatch[0], '\\s*')
 
           if (regex.test(content)) {
             content = content.replace(regex, () => newTagMatch[0])
