@@ -24,12 +24,7 @@ import { createSpinner, printBanner, printError, printInfo } from '../utils/ui.j
  * Category definitions for grouping accessibility rules
  */
 type Category =
-  | 'html-structure'
-  | 'color-contrast'
-  | 'keyboard-nav'
-  | 'aria-usage'
-  | 'forms'
-  | 'images'
+  'html-structure' | 'color-contrast' | 'keyboard-nav' | 'aria-usage' | 'forms' | 'images'
 
 interface CategoryConfig {
   name: string
