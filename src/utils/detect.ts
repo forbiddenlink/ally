@@ -8,14 +8,7 @@ import { glob } from 'glob'
 import { join, resolve } from 'path'
 
 export type ProjectType =
-  | 'next'
-  | 'nuxt'
-  | 'react'
-  | 'vue'
-  | 'svelte'
-  | 'angular'
-  | 'html'
-  | 'unknown'
+  'next' | 'nuxt' | 'react' | 'vue' | 'svelte' | 'angular' | 'html' | 'unknown'
 
 export interface ProjectInfo {
   type: ProjectType

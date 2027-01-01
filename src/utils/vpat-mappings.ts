@@ -5,11 +5,7 @@
 
 export type ConformanceLevel = 'A' | 'AA' | 'AAA'
 export type ConformanceStatus =
-  | 'Supports'
-  | 'Partially Supports'
-  | 'Does Not Support'
-  | 'Not Applicable'
-  | 'Not Evaluated'
+  'Supports' | 'Partially Supports' | 'Does Not Support' | 'Not Applicable' | 'Not Evaluated'
 export type Testability = 'full' | 'partial' | 'manual'
 
 export interface WcagCriterion {
